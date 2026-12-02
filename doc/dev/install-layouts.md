@@ -131,8 +131,10 @@ sites live. `Site_env.add_packages_env` walks workspace stanzas to discover
 site/plugin packages and sets the env var to point at the staging area, one
 entry per (package, section) pair. The path for a given section follows opam's
 layout: `_build/install/<context>/<section>/<pkg>/` (e.g. `lib/<pkg>/` for the
-`lib` section, `share/<pkg>/` for `share`). Combined with the `dune exec`
-staging cons above, this means:
+`lib` section, `share/<pkg>/` for `share`). An action with package deps
+overrides it with the same entries for the declared packages, pointing at its
+layout, so it finds the plugins and site files of these packages without the
+staging area. Combined with the `dune exec` staging cons above, this means:
 
 - A binary built locally and run via `dune exec foo.exe` sees plugins iff
   the staging dir is populated. The dune-site / sites cram tests

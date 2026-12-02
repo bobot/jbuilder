@@ -17,6 +17,15 @@ let dune_sites_env ~default_ocamlpath ~stdlib =
   |> Env.of_string_map
 ;;
 
+let dir_locations ~roots ~init package_sections =
+  Package.Name.Map.foldi ~init package_sections ~f:(fun package_name sections init ->
+    let paths = Install.Paths.make ~relative:Path.relative ~package:package_name ~roots in
+    Section.Set.fold sections ~init ~f:(fun section acc ->
+      let package = Package.Name.to_string package_name in
+      let dir = Path.to_absolute_filename (Install.Paths.get paths section) in
+      { Dune_site_private.package; dir; section } :: acc))
+;;
+
 let add_packages_env context ~base stanzas packages =
   let* base =
     let* context = Context.DB.get context in
@@ -92,14 +101,7 @@ let add_packages_env context ~base stanzas packages =
       |> Path.build
       |> Install.Roots.opam_from_prefix ~relative:Path.relative
     in
-    Package.Name.Map.foldi ~init package_sections ~f:(fun package_name sections init ->
-      let paths =
-        Install.Paths.make ~relative:Path.relative ~package:package_name ~roots
-      in
-      Section.Set.fold sections ~init ~f:(fun section acc ->
-        let package = Package.Name.to_string package_name in
-        let dir = Path.to_absolute_filename (Install.Paths.get paths section) in
-        { Dune_site_private.package; dir; section } :: acc))
+    dir_locations ~roots ~init package_sections
   in
   if List.is_empty env_dune_dir_locations
   then base

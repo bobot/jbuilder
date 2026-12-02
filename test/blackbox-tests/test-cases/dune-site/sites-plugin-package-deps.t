@@ -26,7 +26,9 @@ these packages, without building the install directory first.
   > EOF
 
   $ dune build @test/run-app
+  Registration of Plugin1
   Main app starts...
+  Plugin1 is doing something...
 
 Source trees installed in a site of another package are also found.
 
@@ -74,4 +76,8 @@ Source trees installed in a site of another package are also found.
   > EOF
 
   $ dune build @test/run-app
+  Registration of Plugin1
   Main app starts...
+  Plugin1 is doing something...
+  Hello from the data of plugin1
+  
