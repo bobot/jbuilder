@@ -46,11 +46,11 @@ let dir ~context ~key =
     [ Context_name.to_string context; ".packages"; key ]
 ;;
 
-(* Resolve the package set's install entries against the layout root: filter
-   out [Source_tree] entries, expand the rest, and key each entry by its
-   materialised path under the layout. Collisions (two packages installing
-   to the same destination, which can only happen in _root sections) are
-   reported as user errors naming the conflicting packages and entry. *)
+(* Resolve the package set's install entries against the layout root: expand
+   [Source_tree] entries into their files, expand the rest, and key each entry
+   by its materialised path under the layout. Collisions (two packages
+   installing to the same destination, which can only happen in _root sections)
+   are reported as user errors naming the conflicting packages and entry. *)
 let compute_entries context_name root packages =
   let open Memo.O in
   let get_entries = Fdecl.get entry_resolver_fdecl in
@@ -60,23 +60,32 @@ let compute_entries context_name root packages =
       let roots = Install.Roots.opam_from_prefix Path.root ~relative:Path.relative in
       Install.Paths.make ~relative:Path.relative ~package:pkg ~roots
     in
-    let+ entries = get_entries context_name pkg in
-    List.filter_map entries ~f:(fun (s : Install.Entry.Sourced.Unexpanded.t) ->
+    let layout_entry entry ~src =
+      let relative =
+        Install.Entry.relative_installed_path entry ~paths:install_paths
+        |> Path.as_in_source_tree_exn
+      in
+      let dst = Path.Build.append_source root relative in
+      let expanded =
+        Install.Entry.Expanded.set_src (Install.Entry.Unexpanded.expand entry) src
+      in
+      dst, (pkg, expanded)
+    in
+    let* entries = get_entries context_name pkg in
+    Memo.List.concat_map entries ~f:(fun (s : Install.Entry.Sourced.Unexpanded.t) ->
       let entry = s.entry in
+      let src = Path.build entry.src in
       match entry.kind with
-      | Install.Entry.Unexpanded.Source_tree -> None
-      | File | Directory ->
-        let relative =
-          Install.Entry.relative_installed_path entry ~paths:install_paths
-          |> Path.as_in_source_tree_exn
-        in
-        let dst = Path.Build.append_source root relative in
-        let expanded =
-          Install.Entry.Expanded.set_src
-            (Install.Entry.Unexpanded.expand entry)
-            (Path.build entry.src)
-        in
-        Some (dst, (pkg, expanded))))
+      | Install.Entry.Unexpanded.Source_tree ->
+        let+ _, files = Source_deps.files src in
+        Path.Set.to_list_map files ~f:(fun file ->
+          let suffix = Path.drop_prefix_exn ~prefix:src file in
+          let entry =
+            Install.Entry.map_dst entry ~f:(fun dst ->
+              Install.Entry.Dst.append_local dst suffix)
+          in
+          layout_entry entry ~src:file)
+      | File | Directory -> Memo.return [ layout_entry entry ~src ]))
   >>| List.concat
   >>| Path.Build.Map.of_list
   >>| function

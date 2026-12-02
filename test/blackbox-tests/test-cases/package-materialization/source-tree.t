@@ -21,7 +21,6 @@ Package dependencies must materialize source-tree installs as well as files.
   $ cat "$layout/control.txt"
   control
   $ test -f "$layout/assets/sub/data.txt"
-  [1]
 
 The same source tree is available through the flat installation.
 
